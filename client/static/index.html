@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCSWP Staging Area</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300;0,14..32,400;0,14..32,600;0,14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-mesh"></div>
+
+<div class="shell">
+    <!-- Sidebar -->
+    <aside class="sidebar glass">
+        <div class="brand">
+            <div class="brand-icon"></div>
+            <div>
+                <div class="brand-name">SCSWP</div>
+                <div class="brand-sub">Secure Workspace</div>
+            </div>
+        </div>
+
+        <div class="conn-badge" id="conn-badge">
+            <span class="conn-dot" id="conn-dot"></span>
+            <span id="conn-label">Connecting…</span>
+        </div>
+
+        <div class="info-block">
+            <div class="info-row">
+                <span class="info-key">Client</span>
+                <span class="info-val" id="i-name">—</span>
+            </div>
+            <div class="info-row">
+                <span class="info-key">Folder</span>
+                <span class="info-val accent" id="i-folder">—</span>
+            </div>
+            <div class="info-row">
+                <span class="info-key">Session</span>
+                <span class="info-val mono" id="i-session">—</span>
+            </div>
+            <div class="info-row">
+                <span class="info-key">Crypto</span>
+                <span id="i-crypto"><span class="badge warn">Pending</span></span>
+            </div>
+            <div class="info-row">
+                <span class="info-key">K3 Epoch</span>
+                <span class="info-val accent" id="i-epoch">—</span>
+            </div>
+            <div class="info-row">
+                <span class="info-key">Trust</span>
+                <span class="info-val" id="i-trust">—</span>
+            </div>
+            <div class="info-row">
+                <span class="info-key">DNAC</span>
+                <span class="info-val mono dnac" id="i-dnac">—</span>
+            </div>
+        </div>
+
+        <nav class="side-nav">
+            <a class="nav-item active" id="nav-files" onclick="switchTab('files')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                Files
+            </a>
+            <a class="nav-item" id="nav-upload" onclick="switchTab('upload')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload
+            </a>
+        </nav>
+
+        <div class="err-box" id="err-box" style="display:none"></div>
+
+        <div class="suspension-banner" id="susp-banner" style="display:none">
+            🚫 Session suspended by server due to low trust score
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="content">
+        <!-- Files tab -->
+        <div id="tab-files">
+            <div class="toolbar glass">
+                <h2>Workspace Files</h2>
+                <button class="btn-icon" onclick="loadFiles(true)" title="Refresh">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                </button>
+            </div>
+            <div id="file-grid" class="file-grid">
+                <p class="empty-msg">Waiting for secure tunnel…</p>
+            </div>
+        </div>
+
+        <!-- Upload tab -->
+        <div id="tab-upload" style="display:none">
+            <div class="toolbar glass"><h2>Upload to Workspace</h2></div>
+            <div class="upload-zone glass" id="drop-zone">
+                <div class="upload-icon">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <p>Drag & drop or <label for="file-input" class="file-label">Browse</label></p>
+                <p class="upload-hint">Files encrypted with AES-GCM K3 payload key before transmission</p>
+                <input type="file" id="file-input" multiple hidden>
+            </div>
+            <div id="upload-log"></div>
+        </div>
+    </main>
+</div>
+
+<!-- File Preview Modal -->
+<div class="modal-overlay" id="preview-modal" style="display:none">
+    <div class="modal glass preview-modal-inner">
+        <div class="modal-header">
+            <span id="preview-title">Preview</span>
+            <button onclick="document.getElementById('preview-modal').style.display='none'">✕</button>
+        </div>
+        <div class="modal-body preview-body" id="preview-body"></div>
+    </div>
+</div>
+
+<!-- Conflict resolution modal -->
+<div class="modal-overlay" id="conflict-modal" style="display:none">
+    <div class="modal glass">
+        <div class="modal-header">
+            <span>⚠ Version Conflict</span>
+            <button onclick="document.getElementById('conflict-modal').style.display='none'">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="conflict-detail"></p>
+            <p style="margin-top:1rem;color:var(--muted);font-size:.85rem;">
+                Another client has modified this file. Please download the latest version, merge your changes, and re-upload.
+            </p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn primary" id="conflict-dl-btn">Download Latest</button>
+            <button class="btn" onclick="document.getElementById('conflict-modal').style.display='none'">Dismiss</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let authenticated = false;
+let hasFetched    = false;
+let suspended     = false;
+
+function switchTab(name) {
+    ['files','upload'].forEach(t => {
+        document.getElementById('tab-'+t).style.display = t === name ? '' : 'none';
+        document.getElementById('nav-'+t).classList.toggle('active', t === name);
+    });
+}
+
+// ── Status polling ────────────────────────────────────────────
+async function pollStatus() {
+    try {
+        const d = await (await fetch('/api/client_status')).json();
+
+        const dot   = document.getElementById('conn-dot');
+        const label = document.getElementById('conn-label');
+
+        if (d.error) {
+            dot.className   = 'conn-dot error';
+            label.textContent = 'Rejected';
+            document.getElementById('err-box').style.display = '';
+            document.getElementById('err-box').textContent   = '⚠ ' + d.error;
+            return;
+        }
+
+        dot.className     = d.is_connected ? 'conn-dot connected' : 'conn-dot';
+        label.textContent = d.is_connected ? 'Connected' : 'Connecting…';
+
+        document.getElementById('i-name').textContent    = d.client_name    || '—';
+        document.getElementById('i-folder').textContent  = d.workspace_folder || '—';
+        document.getElementById('i-session').textContent = d.session_id ? d.session_id.substring(0,12)+'…' : '—';
+        document.getElementById('i-epoch').textContent   = d.epoch ?? '—';
+        document.getElementById('i-trust').textContent   = d.trust_score != null ? d.trust_score.toFixed(1) : '—';
+        document.getElementById('i-dnac').textContent    = d.last_dnac || '—';
+
+        // Trust color
+        const tv = document.getElementById('i-trust');
+        const ts = d.trust_score ?? 100;
+        tv.style.color = ts > 60 ? 'var(--green)' : ts > 30 ? 'var(--yellow)' : 'var(--red)';
+
+        // Suspension
+        if (d.is_suspended && !suspended) {
+            suspended = true;
+            document.getElementById('susp-banner').style.display = '';
+        }
+
+        // Crypto state
+        const crypto = document.getElementById('i-crypto');
+        if (d.k3_ready) {
+            crypto.innerHTML = '<span class="badge success">K3 Active</span>';
+        } else if (d.is_authenticated) {
+            crypto.innerHTML = '<span class="badge" style="background:rgba(245,158,11,.2);color:var(--yellow)">K1 Only</span>';
+        }
+
+        // Load files once K1 is ready
+        if (d.is_authenticated && !hasFetched) {
+            hasFetched = true;
+            authenticated = true;
+            loadFiles();
+        }
+    } catch {}
+}
+
+// ── File listing ──────────────────────────────────────────────
+async function loadFiles(forceRefresh = false) {
+    const grid = document.getElementById('file-grid');
+    if (!authenticated && !forceRefresh) {
+        grid.innerHTML = '<p class="empty-msg">Waiting for secure tunnel…</p>';
+        return;
+    }
+    grid.innerHTML = '<p class="empty-msg loading">Fetching files from server…</p>';
+    try {
+        const d = await (await fetch('/api/workspace/files')).json();
+        grid.innerHTML = '';
+        if (!d.files || d.files.length === 0) {
+            grid.innerHTML = '<p class="empty-msg">Workspace is empty. Upload files to get started.</p>';
+            return;
+        }
+        d.files.forEach(f => grid.appendChild(buildCard(f)));
+    } catch {
+        grid.innerHTML = '<p class="empty-msg">Failed to load files.</p>';
+    }
+}
+
+function buildCard(f) {
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const iconCls = {
+        png:'img', jpg:'img', jpeg:'img', gif:'img', svg:'img', webp:'img',
+        py:'code', js:'code', ts:'code', go:'code', rs:'code', cpp:'code', c:'code',
+        pdf:'pdf', doc:'doc', docx:'doc', txt:'doc', md:'doc', json:'doc',
+    }[ext] || 'generic';
+
+    const locked = f.lock === 'WRITE_LOCK';
+    const previewable = ['txt','md','json','js','ts','py','go','rs','cpp','c','html','css',
+                          'png','jpg','jpeg','gif','svg','webp'].includes(ext);
+
+    const card = document.createElement('div');
+    card.className = `file-card glass ${locked ? 'locked' : ''}`;
+    card.innerHTML = `
+        <div class="file-thumb ${iconCls}">${ext || '?'}</div>
+        <div class="file-info">
+            <div class="file-name" title="${f.name}">${f.name}</div>
+            <div class="file-meta">
+                <span class="version">v${f.version}</span>
+                <span class="lock-badge ${locked ? 'locked' : 'unlocked'}">
+                    ${locked ? '🔒 Locked' : '🔓 Free'}
+                </span>
+                <span class="size">${fmtSize(f.size)}</span>
+            </div>
+        </div>
+        <div class="file-actions">
+            ${previewable ? `<button class="btn-sm preview-btn" onclick="previewFile('${f.name}')">Preview</button>` : ''}
+            <button class="btn-sm" onclick="downloadFile('${f.name}')">Download</button>
+        </div>
+    `;
+    return card;
+}
+
+function fmtSize(b) {
+    if (!b) return '—';
+    if (b < 1024)    return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1048576).toFixed(1) + ' MB';
+}
+
+// ── Download ──────────────────────────────────────────────────
+async function downloadFile(name) {
+    const a = document.createElement('a');
+    a.href     = `/api/workspace/read/${encodeURIComponent(name)}`;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+
+// ── Upload ────────────────────────────────────────────────────
+function setupUpload() {
+    const input = document.getElementById('file-input');
+    const zone  = document.getElementById('drop-zone');
+
+    ['dragenter','dragover'].forEach(ev =>
+        zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('drag-over'); }));
+    ['dragleave','drop'].forEach(ev =>
+        zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('drag-over'); }));
+
+    zone.addEventListener('drop', e => uploadFiles(e.dataTransfer.files));
+    input.addEventListener('change', () => uploadFiles(input.files));
+}
+
+async function uploadFiles(list) {
+    const log = document.getElementById('upload-log');
+
+    for (const file of list) {
+        const row = document.createElement('div');
+        row.className = 'upload-row';
+        row.innerHTML = `<span class="up-name">${file.name}</span><span class="up-status">Uploading…</span>`;
+        log.prepend(row);
+        const status = row.querySelector('.up-status');
+
+        const fd = new FormData();
+        fd.append('file', file);
+
+        try {
+            const res  = await fetch('/api/workspace/upload', {method:'POST', body:fd});
+            const data = await res.json();
+
+            if (res.status === 423) {
+                status.textContent = `🔒 Locked by another client`;
+                status.style.color = 'var(--yellow)';
+            } else if (res.status === 409) {
+                // Version conflict
+                status.textContent = `⚠ Version conflict (server v${data.server_version})`;
+                status.style.color = 'var(--yellow)';
+                showConflictModal(file.name, data.server_version, data.your_version);
+            } else if (data.status === 'success') {
+                status.textContent = `✅ Uploaded (v${data.version})`;
+                status.style.color = 'var(--green)';
+                loadFiles(true);   // Refresh file list
+            } else {
+                status.textContent = `❌ Failed: ${data.error || 'Unknown error'}`;
+                status.style.color = 'var(--red)';
+            }
+        } catch {
+            status.textContent = '❌ Network error';
+            status.style.color = 'var(--red)';
+        }
+    }
+}
+
+function showConflictModal(filename, serverVer, yourVer) {
+    document.getElementById('conflict-detail').textContent =
+        `File "${filename}": server is at v${serverVer}, you had v${yourVer || '?'}.`;
+    document.getElementById('conflict-dl-btn').onclick = () => downloadFile(filename);
+    document.getElementById('conflict-modal').style.display = 'flex';
+}
+
+// ── File Preview ──────────────────────────────────────────────
+async function previewFile(name) {
+    const folder = document.getElementById('i-folder').textContent || '';
+    const modal  = document.getElementById('preview-modal');
+    const title  = document.getElementById('preview-title');
+    const body   = document.getElementById('preview-body');
+    title.textContent = name;
+    body.innerHTML = '<p style="color:var(--muted)">Loading…</p>';
+    modal.style.display = 'flex';
+
+    try {
+        const res = await fetch(`/api/workspace/read/${encodeURIComponent(name)}`);
+        if (!res.ok) { body.innerHTML = `<p style="color:var(--red)">Cannot preview: ${res.status}</p>`; return; }
+
+        const ext = name.split('.').pop().toLowerCase();
+        const imageExts = ['png','jpg','jpeg','gif','svg','webp'];
+
+        if (imageExts.includes(ext)) {
+            const blob = await res.blob();
+            const url  = URL.createObjectURL(blob);
+            body.innerHTML = `<img src="${url}" style="max-width:100%;border-radius:.5rem;">`;
+        } else {
+            const text = await res.text();
+            const escaped = text.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            body.innerHTML = `<pre class="preview-code">${escaped}</pre>`;
+        }
+    } catch(e) {
+        body.innerHTML = `<p style="color:var(--red)">Preview failed: ${e.message}</p>`;
+    }
+}
+
+// Bootstrap
+setupUpload();
+setInterval(pollStatus, 2000);
+pollStatus();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCSWP Admin Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-blobs"><div class="blob b1"></div><div class="blob b2"></div></div>
+
+<div class="login-shell">
+    <div class="login-card glass">
+        <div class="brand">
+            <div class="brand-icon"></div>
+            <div>
+                <div class="brand-name">SCSWP</div>
+                <div class="brand-sub">Server Administration</div>
+            </div>
+        </div>
+
+        <form id="lf" onsubmit="doLogin(event)">
+            <div class="field">
+                <label>Username</label>
+                <input id="u" type="text" autocomplete="username" required>
+            </div>
+            <div class="field">
+                <label>Password</label>
+                <input id="p" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="err-msg" id="err" style="display:none">Invalid credentials</div>
+            <button type="submit" class="btn-full primary" id="lb">Login</button>
+        </form>
+    </div>
+</div>
+
+<script>
+async function doLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('lb');
+    btn.textContent = 'Authenticating…';
+    btn.disabled = true;
+
+    const fd = new URLSearchParams();
+    fd.append('username', document.getElementById('u').value);
+    fd.append('password', document.getElementById('p').value);
+
+    const res = await fetch('/api/login', {method:'POST', body:fd,
+        headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+
+    if (res.ok) {
+        window.location.href = '/';
+    } else {
+        document.getElementById('err').style.display = '';
+        btn.textContent = 'Login';
+        btn.disabled = false;
+    }
+}
+</script>
+</body>
+</html>

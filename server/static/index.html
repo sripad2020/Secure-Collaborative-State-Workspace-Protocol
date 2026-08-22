@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCSWP Server Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-blobs"><div class="blob b1"></div><div class="blob b2"></div></div>
+<div class="dash-shell">
+
+    <!-- Top Bar -->
+    <header class="topbar glass">
+        <div class="brand">
+            <div class="brand-icon"></div>
+            <h1>SCSWP <span class="accent">Server</span></h1>
+        </div>
+        <div class="topbar-right">
+            <span class="live-pill"><span class="live-dot"></span>SSE LIVE</span>
+            <button class="btn-ghost" onclick="showTab('gen')">Provisioning</button>
+            <button class="btn-ghost" onclick="showTab('admins')">Admins</button>
+            <button class="btn-ghost" onclick="showTab('health')">Health</button>
+            <button class="btn-ghost" onclick="doLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Stats row -->
+    <div class="stats-row">
+        <div class="stat-card glass">
+            <p class="stat-label">Active Sessions</p>
+            <p class="stat-val" id="s-sessions">—</p>
+        </div>
+        <div class="stat-card glass">
+            <p class="stat-label">Total Clients</p>
+            <p class="stat-val" id="s-clients">—</p>
+        </div>
+        <div class="stat-card glass" id="cpu-card">
+            <p class="stat-label">CPU</p>
+            <p class="stat-val" id="s-cpu">—</p>
+        </div>
+        <div class="stat-card glass">
+            <p class="stat-label">Memory</p>
+            <p class="stat-val" id="s-mem">—</p>
+        </div>
+        <div class="stat-card glass">
+            <p class="stat-label">Workers</p>
+            <p class="stat-val" id="s-workers">—</p>
+        </div>
+    </div>
+
+    <!-- Tab panels -->
+
+    <!-- Provisioning Tab -->
+    <div id="tab-gen">
+    <div class="main-grid">
+        <section class="glass panel">
+            <div class="panel-header"><h2>Client Provisioning</h2></div>
+            <form id="gen-form">
+                <div class="form-grid">
+                    <div class="field">
+                        <label>Client Name</label>
+                        <input id="c-name" type="text" placeholder="alice_laptop" required>
+                    </div>
+                    <div class="field">
+                        <label>Workspace Folder</label>
+                        <input id="c-folder" type="text" placeholder="project_alpha" required>
+                    </div>
+                    <div class="field">
+                        <label>Staging Port (0=dynamic)</label>
+                        <input id="c-port" type="number" value="0" min="0" max="65535">
+                    </div>
+                    <div class="field">
+                        <label>Bootstrap Token</label>
+                        <input id="c-token" type="text" value="SCSWP-BOOTSTRAP-2026" required>
+                    </div>
+                    <div class="field">
+                        <label>Token Expiry (hours)</label>
+                        <input id="c-expiry" type="number" value="24" min="1">
+                    </div>
+                    <div class="field">
+                        <label>Capability Preset</label>
+                        <select id="c-caps">
+                            <option value="read_only">Read Only</option>
+                            <option value="read_write" selected>Read + Write</option>
+                            <option value="full">Full (Admin)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn-full primary" id="gen-btn">Generate Client (.exe)</button>
+                <div id="gen-result" style="display:none" class="gen-result"></div>
+            </form>
+        </section>
+
+        <section class="glass panel">
+            <div class="panel-header"><h2>Active Sessions <span class="live-dot"></span></h2></div>
+            <div id="sessions-list" class="sessions-list"><p class="empty">No active sessions</p></div>
+        </section>
+    </div>
+
+    <!-- Audit Ledger -->
+    <section class="glass panel audit-panel" style="margin-top:1.5rem">
+        <div class="panel-header">
+            <h2>Audit Ledger <small class="muted">(hash-chained)</small></h2>
+            <div style="display:flex;gap:.75rem;align-items:center;">
+                <span class="live-pill" style="font-size:.72rem"><span class="live-dot"></span>LIVE</span>
+                <a href="/api/audit/export.csv" class="btn-sm-ghost" download>⬇ Export CSV</a>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Time</th><th>Client</th><th>Op</th><th>Trust</th><th>Epoch</th><th>DNAC</th><th>Result</th></tr>
+                </thead>
+                <tbody id="audit-body"></tbody>
+            </table>
+        </div>
+    </section>
+    </div>
+
+    <!-- Admin Management Tab -->
+    <div id="tab-admins" style="display:none">
+        <section class="glass panel">
+            <div class="panel-header"><h2>Admin Accounts</h2></div>
+            <form id="admin-form" style="display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+                <div class="field" style="flex:1;min-width:140px;">
+                    <label>Username</label>
+                    <input id="a-user" type="text" placeholder="newadmin" required>
+                </div>
+                <div class="field" style="flex:1;min-width:140px;">
+                    <label>Password</label>
+                    <input id="a-pass" type="password" placeholder="••••••••" required>
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                    <button type="submit" class="btn-full primary" style="width:auto;padding:.75rem 1.5rem;">Add Admin</button>
+                </div>
+            </form>
+            <div id="admins-table-wrap" class="table-wrap">
+                <table>
+                    <thead><tr><th>Username</th><th>Superadmin</th><th>Created</th><th>Last Login</th><th></th></tr></thead>
+                    <tbody id="admins-body"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- Server Health Tab -->
+    <div id="tab-health" style="display:none">
+        <div class="main-grid">
+            <section class="glass panel">
+                <div class="panel-header"><h2>System Resources</h2></div>
+                <div class="health-grid">
+                    <div class="health-item">
+                        <div class="health-label">CPU Usage</div>
+                        <div class="health-bar"><div class="health-fill cpu" id="h-cpu-bar"></div></div>
+                        <div class="health-val" id="h-cpu-val">—</div>
+                    </div>
+                    <div class="health-item">
+                        <div class="health-label">Memory</div>
+                        <div class="health-bar"><div class="health-fill mem" id="h-mem-bar"></div></div>
+                        <div class="health-val" id="h-mem-val">—</div>
+                    </div>
+                    <div class="health-item">
+                        <div class="health-label">Disk</div>
+                        <div class="health-bar"><div class="health-fill disk" id="h-disk-bar"></div></div>
+                        <div class="health-val" id="h-disk-val">—</div>
+                    </div>
+                </div>
+            </section>
+            <section class="glass panel">
+                <div class="panel-header"><h2>Worker Pool</h2></div>
+                <div class="health-grid">
+                    <div class="health-item">
+                        <div class="health-label">Active Workers</div>
+                        <div class="health-bar"><div class="health-fill worker" id="h-wkr-bar"></div></div>
+                        <div class="health-val" id="h-wkr-val">—</div>
+                    </div>
+                    <div class="health-item">
+                        <div class="health-label">Queue Depth</div>
+                        <div class="health-val big" id="h-queue">—</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentTab = 'gen';
+function showTab(name) {
+    ['gen','admins','health'].forEach(t => {
+        document.getElementById('tab-'+t).style.display = t===name?'':'none';
+    });
+    currentTab = name;
+    if (name==='admins') loadAdmins();
+}
+
+// ── SSE ─────────────────────────────────────────────
+const evtSrc = new EventSource('/api/stream');
+evtSrc.addEventListener('snapshot', e => applySnapshot(JSON.parse(e.data)));
+evtSrc.addEventListener('audit', e => prependAuditRow(JSON.parse(e.data)));
+evtSrc.addEventListener('session', e => {
+    setTimeout(() => fetch('/api/status').then(r=>r.json()).then(applySnapshot), 300);
+});
+evtSrc.onerror = () => {
+    setTimeout(() => fetch('/api/status').then(r=>r.json()).then(applySnapshot), 5000);
+};
+
+function applySnapshot(d) {
+    document.getElementById('s-sessions').textContent = d.active_sessions ?? '—';
+    document.getElementById('s-clients').textContent  = d.total_clients  ?? '—';
+
+    if (d.health) {
+        const h = d.health;
+        document.getElementById('s-cpu').textContent     = h.cpu_pct + '%';
+        document.getElementById('s-mem').textContent     = h.mem_pct + '%';
+        document.getElementById('s-workers').textContent = `${h.workers_active}/${h.workers_max}`;
+
+        // Health tab
+        setBar('h-cpu-bar',  'h-cpu-val',  h.cpu_pct,  `${h.cpu_pct}%`);
+        setBar('h-mem-bar',  'h-mem-val',  h.mem_pct,  `${h.mem_pct}% (${h.mem_used_mb} MB)`);
+        setBar('h-disk-bar', 'h-disk-val', h.disk_pct, `${h.disk_pct}% (${h.disk_free_gb} GB free)`);
+        const wkrPct = Math.round(h.workers_active / h.workers_max * 100);
+        setBar('h-wkr-bar', 'h-wkr-val', wkrPct, `${h.workers_active} / ${h.workers_max}`);
+        document.getElementById('h-queue').textContent = h.queue_depth;
+    }
+
+    const sl = document.getElementById('sessions-list');
+    if (!d.sessions || !d.sessions.length) {
+        sl.innerHTML = '<p class="empty">No active sessions</p>';
+    } else {
+        sl.innerHTML = d.sessions.map(s => `
+            <div class="session-row ${s.is_suspended?'suspended':''}">
+                <div>
+                    <div class="s-id">${s.session_id}</div>
+                    <div class="s-meta">${s.client_id} · ${s.workspace} · epoch=${s.epoch} · ops=${s.outstanding_ops}</div>
+                    <div class="s-dnac">DNAC: ${s.last_dnac}</div>
+                </div>
+                <div style="text-align:right">
+                    <div class="trust-val ${s.trust_score>60?'good':s.trust_score>30?'warn':'bad'}">${s.trust_score}</div>
+                    <div class="s-auth">${s.is_suspended?'🚫 Suspended':s.is_authenticated?'🔑 Auth':'⏳ Pending'}</div>
+                </div>
+            </div>`).join('');
+    }
+
+    const tb = document.getElementById('audit-body');
+    tb.innerHTML = '';
+    (d.recent_audits||[]).forEach(a => tb.insertAdjacentHTML('beforeend', auditRow(a)));
+}
+
+function setBar(barId, valId, pct, label) {
+    const bar = document.getElementById(barId);
+    const val = document.getElementById(valId);
+    if (bar) bar.style.width = Math.min(pct, 100) + '%';
+    if (val) val.textContent = label;
+}
+
+function prependAuditRow(a) {
+    const tb = document.getElementById('audit-body');
+    tb.insertAdjacentHTML('afterbegin', auditRow(a));
+    while (tb.rows.length > 60) tb.deleteRow(tb.rows.length-1);
+}
+function auditRow(a) {
+    const t = new Date(a.time).toLocaleTimeString();
+    return `<tr>
+        <td>${t}</td><td class="mono">${a.client}</td>
+        <td><span class="op-badge ${(a.op||'').toLowerCase()}">${a.op}</span></td>
+        <td>${a.trust??'—'}</td>
+        <td class="mono" style="color:var(--accent)">${a.epoch??'—'}</td>
+        <td class="mono dnac-col">${a.dnac||'—'}</td>
+        <td><span class="result ${a.result}">${a.result}</span></td>
+    </tr>`;
+}
+
+// ── Client generation ─────────────────────────────────────────
+document.getElementById('gen-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn  = document.getElementById('gen-btn');
+    const name = document.getElementById('c-name').value.trim();
+    btn.textContent = 'Building in background…';
+    btn.disabled = true;
+    const r = document.getElementById('gen-result');
+    r.style.display = '';
+    r.className = 'gen-result building';
+    r.textContent = '⏳ Submitted — polling for completion…';
+
+    const fd = new URLSearchParams({
+        client_name:        name,
+        folder_name:        document.getElementById('c-folder').value.trim(),
+        port:               document.getElementById('c-port').value,
+        bootstrap_token:    document.getElementById('c-token').value.trim(),
+        token_expiry_hours: document.getElementById('c-expiry').value,
+        capability_preset:  document.getElementById('c-caps').value,
+    });
+
+    try {
+        const res  = await fetch('/api/generate_client', {
+            method:'POST', body:fd,
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        });
+        const data = await res.json();
+        if (data.status==='building') await pollBuildReady(name, data.download_url, r);
+        else if (data.status==='success') showDownload(r, data.download_url, name);
+        else { r.className='gen-result fail'; r.textContent='❌ '+(data.message||'Failed'); }
+    } catch { r.className='gen-result fail'; r.textContent='❌ Network error'; }
+
+    btn.textContent='Generate Client (.exe)';
+    btn.disabled=false;
+});
+
+async function pollBuildReady(name, dlUrl, r) {
+    for (let i=0;i<60;i++) {
+        await new Promise(res=>setTimeout(res, 3000));
+        try {
+            const st = await (await fetch(`/api/build_status/${name}`)).json();
+            if (st.ready) { showDownload(r, dlUrl, name); return; }
+            r.textContent = `⏳ Building… (${(i+1)*3}s)`;
+        } catch {}
+    }
+    r.className='gen-result fail';
+    r.textContent='❌ Build timed out';
+}
+function showDownload(r, url, name) {
+    r.className='gen-result ok';
+    r.innerHTML=`✅ Ready! <a href="${url}" class="dl-link">⬇ Download ${name}_SCSWP.exe</a>`;
+}
+
+// ── Admin management ──────────────────────────────────────────
+async function loadAdmins() {
+    const res = await fetch('/api/admins');
+    if (!res.ok) return;
+    const admins = await res.json();
+    document.getElementById('admins-body').innerHTML = admins.map(a => `
+        <tr>
+            <td class="mono">${a.username}</td>
+            <td>${a.is_superadmin ? '⭐ Yes' : '—'}</td>
+            <td>${new Date(a.created_at).toLocaleDateString()}</td>
+            <td>${a.last_login ? new Date(a.last_login).toLocaleString() : '—'}</td>
+            <td><button class="btn-sm-ghost danger" onclick="deleteAdmin('${a.username}')">Remove</button></td>
+        </tr>`).join('');
+}
+
+document.getElementById('admin-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new URLSearchParams({
+        username: document.getElementById('a-user').value,
+        password: document.getElementById('a-pass').value,
+    });
+    await fetch('/api/admins', {method:'POST', body:fd,
+        headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    loadAdmins();
+    e.target.reset();
+});
+
+async function deleteAdmin(username) {
+    if (!confirm(`Remove admin "${username}"?`)) return;
+    await fetch(`/api/admins/${username}`, {method:'DELETE'});
+    loadAdmins();
+}
+
+async function doLogout() {
+    await fetch('/api/logout',{method:'POST'});
+    window.location.href='/login';
+}
+</script>
+</body>
+</html>
